@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Que Animal é Esse? — Atividade com VLibras</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="style.css" />
+
+  <!-- VLibras Widget (import no head, conforme padrão oficial) -->
+  <script src="https://vlibras.gov.br/app/vlibras-plugin.js" defer></script>
+</head>
+
+<body>
+  <!-- VLibras: marcação oficial -->
+  <div vw class="enabled">
+    <div vw-access-button class="active"></div>
+    <div vw-plugin-wrapper>
+      <div class="vw-plugin-top-wrapper"></div>
+    </div>
+  </div>
+  <script src="https://vlibras.gov.br/app/vlibras-plugin.js"></script>
+  <script>
+    new window.VLibras.Widget('https://vlibras.gov.br/app');
+  </script>
+
+
+  <header class="topo">
+    <div class="topo-texto">
+      <h1>Que animal é esse?</h1>
+      <p class="subtitulo">
+        Observe a imagem e digite o nome do animal. O sistema usa
+        <strong>VLibras</strong> para acessibilidade em Libras.
+      </p>
+    </div>
+    <div class="timer-card" aria-label="Tempo decorrido">
+      <div class="timer-label">Tempo</div>
+      <div class="timer" id="timer">00:00</div>
+    </div>
+  </header>
+
+  <main class="jogo" id="jogo" aria-live="polite">
+    <section class="card" aria-label="Atividade do animal">
+      <div class="imagem-wrap">
+        <img id="imagem-animal" alt="Imagem do animal para identificar" src="" />
+        <p class="fonte" id="fonte-imagem"></p>
+      </div>
+
+      <form id="form-resposta" autocomplete="off">
+        <label for="resposta" class="rotulo">
+          Qual é o nome deste animal?
+        </label>
+        <div class="linha-input">
+          <input type="text" id="resposta" name="resposta" placeholder="Digite aqui…" autocomplete="off"
+            autocapitalize="none" spellcheck="false" required />
+          <button type="submit" class="botao primario">Responder</button>
+        </div>
+        <p class="feedback" id="feedback" role="status"></p>
+      </form>
+
+      <div class="acoes">
+        <button type="button" class="botao" id="btn-pular">Pular</button>
+        <button type="button" class="botao" id="btn-reiniciar">
+          Reiniciar
+        </button>
+      </div>
+    </section>
+
+    <aside class="placar" aria-label="Seu desempenho">
+      <h2>Seu desempenho</h2>
+      <ul>
+        <li>
+          <span class="rotulo-placar">Acertos</span>
+          <span class="valor-placar" id="acertos">0</span>
+        </li>
+        <li>
+          <span class="rotulo-placar">Tentativas</span>
+          <span class="valor-placar" id="tentativas">0</span>
+        </li>
+        <li>
+          <span class="rotulo-placar">Taxa de acerto</span>
+          <span class="valor-placar" id="taxa">0%</span>
+        </li>
+        <li>
+          <span class="rotulo-placar">Animais nesta sessão</span>
+          <span class="valor-placar" id="animais-sessao">0</span>
+        </li>
+      </ul>
+      <h3>Histórico</h3>
+      <ul id="historico" class="historico"></ul>
+    </aside>
+  </main>
+
+  <footer class="rodape">
+    <p>
+      Atividade educativa — PUC / Extensão. Imagens de repositórios públicos
+      (Wikimedia Commons). Dados locais armazenados com
+      <a href="https://sql.js.org/" target="_blank" rel="noopener">sql.js (SQLite WebAssembly)</a>.
+    </p>
+  </footer>
+
+  <!-- Modal de estatísticas / parabéns -->
+  <div class="modal-overlay" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-titulo" hidden>
+    <div class="modal-box">
+      <h2 class="modal-titulo" id="modal-titulo">Resumo parcial</h2>
+      <p class="modal-sub" id="modal-sub"></p>
+      <dl class="modal-stats" id="modal-stats"></dl>
+      <p class="modal-countdown">
+        Fechando em <span id="modal-segundos">15</span>s
+      </p>
+      <button type="button" class="botao primario" id="modal-fechar">
+        Continuar
+      </button>
+    </div>
+  </div>
+
+  <!-- sql.js (SQLite via WebAssembly) -->
+  <script src="https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-wasm.js"></script>
+
+  <!-- Dados dos animais -->
+  <script src="animals.js"></script>
+
+  <!-- Lógica da atividade -->
+  <script src="app.js"></script>
+
+  <!-- Inicialização do VLibras (script é importado no <head>) -->
+  <script>
+    (function () {
+      function iniciarVLibras() {
+        try {
+          if (window.VLibras && window.VLibras.Widget) {
+            new window.VLibras.Widget("https://vlibras.gov.br/app");
+          } else {
+            console.warn("VLibras não carregou (verifique conexão/HTTPS).");
+          }
+        } catch (e) {
+          console.error("Erro ao iniciar VLibras:", e);
+        }
+      }
+      if (document.readyState === "complete") iniciarVLibras();
+      else window.addEventListener("load", iniciarVLibras);
+    })();
+  </script>
+</body>
+
+</html>
