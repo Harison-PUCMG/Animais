@@ -1,27 +1,9 @@
-// Lista de animais com imagens de repositórios públicos (Wikimedia Commons).
-// Usamos o endpoint Special:FilePath, que aceita apenas o nome do arquivo e
-// redireciona para a URL real da imagem (com parâmetro ?width= para miniatura).
-// Assim não dependemos de adivinhar o prefixo MD5 em upload.wikimedia.org.
-// Cada item inclui também o link da página de origem (fonteUrl) para atribuição.
+// Lista de 50 animais com imagens de repositórios públicos (Wikimedia Commons).
+// Mesma estrutura de products.js / fruits.js — ver dataset-utils.js para os
+// helpers wmImage/wmPage e prepararDataset.
 // "aliases" são variações aceitas da resposta (sem acentos, plural, etc.).
 
-function wmImage(filename, width) {
-  const w = width || 640;
-  return (
-    "https://commons.wikimedia.org/wiki/Special:FilePath/" +
-    encodeURIComponent(filename) +
-    "?width=" +
-    w
-  );
-}
-
-function wmPage(filename) {
-  return (
-    "https://commons.wikimedia.org/wiki/File:" + encodeURIComponent(filename)
-  );
-}
-
-window.ANIMALS = [
+window.ANIMALS = window.prepararDataset([
   // --- grupo inicial (créditos específicos conhecidos) ---
   {
     nome: "cachorro",
@@ -326,8 +308,4 @@ window.ANIMALS = [
     arquivo: "Bradypus.jpg",
     fonte: "Wikimedia Commons — ver página do arquivo",
   },
-].map((a) => ({
-  ...a,
-  imagem: wmImage(a.arquivo, 640),
-  fonteUrl: wmPage(a.arquivo),
-}));
+], "animais");

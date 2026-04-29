@@ -2,11 +2,59 @@
   "use strict";
 
   const STORAGE_KEY = "animais_db_v1";
+  const TEMA_KEY = "tema_atual_v1";
   const MODAL_SEGUNDOS = 15;
-  const INTERVALO_RESUMO = 10; // a cada N animais
+  const INTERVALO_RESUMO = 10; // a cada N itens
   const INTERVALO_PARABENS = 20; // a cada N acertos
 
+  const TEMAS = {
+    animais: {
+      id: "animais",
+      titulo: "Que animal é esse?",
+      pergunta: "Qual é o nome deste animal?",
+      rotuloItens: "Animais nesta sessão",
+      placeholder: "Digite o nome do animal…",
+      altImagem: "Imagem de um animal para identificar",
+      itemSingular: "animal",
+      respostaCerta: "É um(a) ",
+      dataset: function () {
+        return window.ANIMALS || [];
+      },
+    },
+    produtos: {
+      id: "produtos",
+      titulo: "Que produto é esse?",
+      pergunta: "Qual é o nome deste produto?",
+      rotuloItens: "Produtos nesta sessão",
+      placeholder: "Digite o nome do produto…",
+      altImagem: "Imagem de um produto para identificar",
+      itemSingular: "produto",
+      respostaCerta: "É um(a) ",
+      dataset: function () {
+        return window.PRODUTOS || [];
+      },
+    },
+    frutas: {
+      id: "frutas",
+      titulo: "Que fruta é essa?",
+      pergunta: "Qual é o nome desta fruta?",
+      rotuloItens: "Frutas nesta sessão",
+      placeholder: "Digite o nome da fruta…",
+      altImagem: "Imagem de uma fruta para identificar",
+      itemSingular: "fruta",
+      respostaCerta: "É a/o ",
+      dataset: function () {
+        return window.FRUTAS || [];
+      },
+    },
+  };
+
   const el = {
+    titulo: document.getElementById("titulo-atividade"),
+    rotuloPergunta: document.getElementById("rotulo-pergunta"),
+    rotuloItensSessao: document.getElementById("rotulo-itens-sessao"),
+    seletorTema: document.getElementById("seletor-tema"),
+    botoesTema: document.querySelectorAll("#seletor-tema .tema-btn"),
     imagem: document.getElementById("imagem-animal"),
     fonte: document.getElementById("fonte-imagem"),
     form: document.getElementById("form-resposta"),
@@ -31,16 +79,18 @@
 
   let db = null;
   let SQL = null;
+  let temaAtual = TEMAS.animais;
   let atual = null;
   let ordem = [];
   let indice = 0;
-  let avancoAgendado = null; // setTimeout pendente para ir ao próximo animal
+  let avancoAgendado = null;
+  let timerIniciado = false; // só vira true após o primeiro envio do usuário
 
-  // contadores da sessão atual
+  // contadores da sessão atual (zerados ao trocar de tema)
   const sessao = {
-    animaisCompletos: 0, // incrementa por animal completado (acerto ou pular)
-    acertos: 0, // incrementa por resposta correta
-    tentativas: 0, // incrementa por cada submit
+    itensCompletos: 0,
+    acertos: 0,
+    tentativas: 0,
   };
 
   // ---------- utilidades ----------
@@ -104,9 +154,24 @@
         animal TEXT NOT NULL,
         resposta TEXT NOT NULL,
         acertou INTEGER NOT NULL,
+        tema TEXT NOT NULL DEFAULT 'animais',
         criado_em TEXT NOT NULL DEFAULT (datetime('now'))
       );
     `);
+
+    // migração: adiciona coluna 'tema' em bancos antigos sem ela
+    try {
+      db.exec("SELECT tema FROM tentativas LIMIT 1");
+    } catch (e) {
+      try {
+        db.run(
+          "ALTER TABLE tentativas ADD COLUMN tema TEXT NOT NULL DEFAULT 'animais'"
+        );
+      } catch (e2) {
+        console.warn("Falha ao migrar coluna tema:", e2);
+      }
+    }
+
     persistirDb();
   }
 
@@ -116,17 +181,18 @@
     localStorage.setItem(STORAGE_KEY, bytesToBase64(bytes));
   }
 
-  function registrarTentativa(animal, resposta, acertou) {
+  function registrarTentativa(item, resposta, acertou) {
     db.run(
-      "INSERT INTO tentativas (animal, resposta, acertou) VALUES (?, ?, ?)",
-      [animal, resposta, acertou ? 1 : 0]
+      "INSERT INTO tentativas (animal, resposta, acertou, tema) VALUES (?, ?, ?, ?)",
+      [item, resposta, acertou ? 1 : 0, temaAtual.id]
     );
     persistirDb();
   }
 
   function consultarEstatisticas() {
     const res = db.exec(
-      "SELECT COUNT(*) AS total, COALESCE(SUM(acertou),0) AS acertos FROM tentativas"
+      "SELECT COUNT(*) AS total, COALESCE(SUM(acertou),0) AS acertos FROM tentativas WHERE tema = ?",
+      [temaAtual.id]
     );
     if (!res.length) return { total: 0, acertos: 0 };
     const row = res[0].values[0];
@@ -135,8 +201,9 @@
 
   function consultarHistorico(limite) {
     const res = db.exec(
-      "SELECT animal, resposta, acertou, criado_em FROM tentativas ORDER BY id DESC LIMIT " +
-        Number(limite || 10)
+      "SELECT animal, resposta, acertou, criado_em FROM tentativas WHERE tema = ? ORDER BY id DESC LIMIT " +
+        Number(limite || 10),
+      [temaAtual.id]
     );
     if (!res.length) return [];
     return res[0].values.map((r) => ({
@@ -148,14 +215,15 @@
   }
 
   function limparHistorico() {
-    db.run("DELETE FROM tentativas");
+    // limpa apenas o tema atual para não apagar progresso de outros temas
+    db.run("DELETE FROM tentativas WHERE tema = ?", [temaAtual.id]);
     persistirDb();
   }
 
   // ---------- timer ----------
   const cron = {
-    acumuladoMs: 0, // tempo acumulado enquanto parado
-    inicioMs: null, // Date.now() quando destravado; null = parado
+    acumuladoMs: 0,
+    inicioMs: null,
     handle: null,
   };
 
@@ -178,13 +246,23 @@
   }
 
   function retomarTimer() {
+    // só retoma se o usuário já tiver iniciado a contagem (primeiro envio)
+    if (!timerIniciado) return;
     iniciarTimer();
   }
 
   function zerarTimer() {
     pausarTimer();
     cron.acumuladoMs = 0;
+    timerIniciado = false;
     atualizarDisplayTimer();
+  }
+
+  function garantirTimerIniciado() {
+    if (!timerIniciado) {
+      timerIniciado = true;
+      iniciarTimer();
+    }
   }
 
   function tempoDecorridoMs() {
@@ -219,7 +297,6 @@
   let modalCloseHandler = null;
 
   function abrirModal(opcoes) {
-    // cancela qualquer avanço pendente
     if (avancoAgendado) {
       clearTimeout(avancoAgendado);
       avancoAgendado = null;
@@ -285,16 +362,11 @@
     el.modalBox.classList.remove("parabens");
     el.timer.classList.remove("piscando");
     retomarTimer();
-    // vai para o próximo animal
     proximo();
   }
 
   function verificarModal() {
-    // prioriza "parabéns" a cada INTERVALO_PARABENS acertos de sessão
-    if (
-      sessao.acertos > 0 &&
-      sessao.acertos % INTERVALO_PARABENS === 0
-    ) {
+    if (sessao.acertos > 0 && sessao.acertos % INTERVALO_PARABENS === 0) {
       abrirModal({
         parabens: true,
         subtitulo:
@@ -305,17 +377,32 @@
       return true;
     }
     if (
-      sessao.animaisCompletos > 0 &&
-      sessao.animaisCompletos % INTERVALO_RESUMO === 0
+      sessao.itensCompletos > 0 &&
+      sessao.itensCompletos % INTERVALO_RESUMO === 0
     ) {
       abrirModal({
         parabens: false,
         subtitulo:
-          "Você completou " + sessao.animaisCompletos + " animais nesta sessão.",
+          "Você completou " +
+          sessao.itensCompletos +
+          " " +
+          (sessao.itensCompletos === 1
+            ? temaAtual.itemSingular
+            : pluralTema()) +
+          " nesta sessão.",
       });
       return true;
     }
     return false;
+  }
+
+  function pluralTema() {
+    // simples: anexa "s" ao singular do tema atual
+    const sing = temaAtual.itemSingular;
+    if (sing.endsWith("a") || sing.endsWith("o") || sing.endsWith("e")) {
+      return sing + "s";
+    }
+    return sing + "s";
   }
 
   // ---------- UI ----------
@@ -325,7 +412,7 @@
     el.tentativas.textContent = total;
     el.taxa.textContent =
       total > 0 ? Math.round((acertos / total) * 100) + "%" : "0%";
-    el.animaisSessao.textContent = sessao.animaisCompletos;
+    el.animaisSessao.textContent = sessao.itensCompletos;
 
     const hist = consultarHistorico(10);
     el.historico.innerHTML = "";
@@ -342,14 +429,14 @@
     }
   }
 
-  function mostrarAnimal(a) {
+  function mostrarItem(a) {
     atual = a;
     el.imagem.onerror = () => {
       setFeedback("Não foi possível carregar esta imagem. Pulando…", "aviso");
       agendarProximo(1200);
     };
     el.imagem.src = a.imagem;
-    el.imagem.alt = "Imagem de um animal para identificar";
+    el.imagem.alt = temaAtual.altImagem;
     el.fonte.innerHTML =
       'Fonte: <a href="' +
       a.fonteUrl +
@@ -364,10 +451,14 @@
 
   function proximo() {
     if (indice >= ordem.length) {
-      ordem = embaralha(window.ANIMALS);
+      ordem = embaralha(temaAtual.dataset());
       indice = 0;
     }
-    mostrarAnimal(ordem[indice]);
+    if (!ordem.length) {
+      setFeedback("Nenhum item disponível para este tema.", "erro");
+      return;
+    }
+    mostrarItem(ordem[indice]);
     indice++;
   }
 
@@ -390,12 +481,65 @@
     el.feedback.className = "feedback " + (classe || "");
   }
 
+  // ---------- troca de tema ----------
+  function aplicarTextosTema() {
+    el.titulo.textContent = temaAtual.titulo;
+    el.rotuloPergunta.textContent = temaAtual.pergunta;
+    el.rotuloItensSessao.textContent = temaAtual.rotuloItens;
+    el.resposta.placeholder = temaAtual.placeholder;
+    el.botoesTema.forEach((btn) => {
+      const ativo = btn.dataset.tema === temaAtual.id;
+      btn.classList.toggle("ativo", ativo);
+      btn.setAttribute("aria-selected", ativo ? "true" : "false");
+    });
+    document.title = temaAtual.titulo + " — Atividade com VLibras";
+  }
+
+  function trocarTema(idTema) {
+    const novo = TEMAS[idTema];
+    if (!novo || novo.id === temaAtual.id) return;
+
+    // fecha modal e cancela avanço pendente
+    if (avancoAgendado) {
+      clearTimeout(avancoAgendado);
+      avancoAgendado = null;
+    }
+    if (!el.modal.hidden) {
+      el.modal.hidden = true;
+      el.modalBox.classList.remove("parabens");
+      el.timer.classList.remove("piscando");
+      if (modalCountdown) {
+        clearInterval(modalCountdown);
+        modalCountdown = null;
+      }
+      if (modalCloseHandler) {
+        el.modalFechar.removeEventListener("click", modalCloseHandler);
+        modalCloseHandler = null;
+      }
+    }
+
+    temaAtual = novo;
+    localStorage.setItem(TEMA_KEY, novo.id);
+    sessao.itensCompletos = 0;
+    sessao.acertos = 0;
+    sessao.tentativas = 0;
+    aplicarTextosTema();
+
+    ordem = embaralha(temaAtual.dataset());
+    indice = 0;
+    atualizarPlacar();
+    proximo();
+    // timer continua no estado anterior (se já iniciou, segue contando)
+  }
+
   // ---------- handlers ----------
   el.form.addEventListener("submit", (ev) => {
     ev.preventDefault();
     if (!atual) return;
-    // se modal está aberto, ignora submit
     if (!el.modal.hidden) return;
+
+    // a contagem de tempo só começa no primeiro envio
+    garantirTimerIniciado();
 
     const resp = el.resposta.value;
     const acertou = verificarResposta(resp);
@@ -404,9 +548,12 @@
 
     if (acertou) {
       sessao.acertos += 1;
-      sessao.animaisCompletos += 1;
+      sessao.itensCompletos += 1;
       atualizarPlacar();
-      setFeedback("✅ Isso mesmo! É um(a) " + atual.nome + ".", "ok");
+      setFeedback(
+        "✅ Isso mesmo! " + temaAtual.respostaCerta + atual.nome + ".",
+        "ok"
+      );
       if (!verificarModal()) agendarProximo(1200);
     } else {
       atualizarPlacar();
@@ -422,35 +569,55 @@
     setFeedback("A resposta era: " + atual.nome + ".", "aviso");
     registrarTentativa(atual.nome, "(pulou)", false);
     sessao.tentativas += 1;
-    sessao.animaisCompletos += 1;
+    sessao.itensCompletos += 1;
     atualizarPlacar();
     if (!verificarModal()) agendarProximo(1400);
   });
 
   el.btnReiniciar.addEventListener("click", () => {
-    if (!confirm("Apagar todo o histórico e reiniciar?")) return;
+    if (
+      !confirm(
+        "Apagar todo o histórico do tema “" +
+          temaAtual.id +
+          "” e reiniciar?"
+      )
+    )
+      return;
     limparHistorico();
-    sessao.animaisCompletos = 0;
+    sessao.itensCompletos = 0;
     sessao.acertos = 0;
     sessao.tentativas = 0;
-    zerarTimer();
+    zerarTimer(); // também marca timerIniciado = false
     atualizarPlacar();
-    ordem = embaralha(window.ANIMALS);
+    ordem = embaralha(temaAtual.dataset());
     indice = 0;
     proximo();
-    iniciarTimer();
+    // timer só voltará a contar após o próximo envio
+  });
+
+  el.seletorTema.addEventListener("click", (ev) => {
+    const btn = ev.target.closest(".tema-btn");
+    if (!btn) return;
+    trocarTema(btn.dataset.tema);
   });
 
   // ---------- boot ----------
   (async function boot() {
     try {
       await initDb();
-      ordem = embaralha(window.ANIMALS);
+
+      const temaSalvo = localStorage.getItem(TEMA_KEY);
+      if (temaSalvo && TEMAS[temaSalvo]) {
+        temaAtual = TEMAS[temaSalvo];
+      }
+      aplicarTextosTema();
+
+      ordem = embaralha(temaAtual.dataset());
       indice = 0;
       atualizarPlacar();
       atualizarDisplayTimer();
       proximo();
-      iniciarTimer();
+      // timer começa apenas no primeiro envio do usuário (handler do form)
     } catch (e) {
       console.error(e);
       setFeedback("Erro ao inicializar o banco de dados local.", "erro");

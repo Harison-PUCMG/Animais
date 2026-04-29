@@ -91,6 +91,59 @@ body {
   }
 }
 
+/* --- seletor de tema --- */
+.temas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+  max-width: 1100px;
+  margin: 0.5rem auto 0;
+  padding: 0 1rem;
+}
+
+.tema-btn {
+  flex: 0 1 auto;
+  padding: 0.55rem 1.1rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  border: 2px solid var(--cor-borda);
+  background: var(--cor-card);
+  color: var(--cor-texto-suave);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s,
+    transform 0.05s;
+}
+
+.tema-btn:hover {
+  background: #f7fafc;
+  color: var(--cor-texto);
+  border-color: #cbd5e0;
+}
+
+.tema-btn:active {
+  transform: translateY(1px);
+}
+
+.tema-btn.ativo {
+  background: var(--cor-primaria);
+  border-color: var(--cor-primaria);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(43, 108, 176, 0.25);
+}
+
+.tema-btn.ativo:hover {
+  background: var(--cor-primaria-escura);
+  border-color: var(--cor-primaria-escura);
+  color: #fff;
+}
+
+.tema-btn:focus-visible {
+  outline: 3px solid rgba(43, 108, 176, 0.4);
+  outline-offset: 2px;
+}
+
 /* --- jogo --- */
 .jogo {
   display: grid;
@@ -115,19 +168,35 @@ body {
   padding: 1.5rem;
 }
 
+/* A imagem fica num "palco" de proporção fixa (4:3) que ocupa toda a largura
+   disponível e tem uma altura coerente. A imagem em si usa object-fit: contain
+   para caber inteira dentro do palco — a maior dimensão preenche o palco
+   correspondente, e o eixo menor fica com bordas vazias (cor de fundo).
+   Nunca há corte. Em telas estreitas o palco encolhe junto. */
 .imagem-wrap {
   text-align: center;
   margin-bottom: 1rem;
 }
 
-#imagem-animal {
+.imagem-palco {
+  position: relative;
   width: 100%;
-  max-width: 520px;
+  max-width: 560px;
   aspect-ratio: 4 / 3;
-  object-fit: cover;
-  border-radius: var(--raio);
+  margin: 0 auto;
   background: #edf2f7;
   border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  overflow: hidden;
+}
+
+#imagem-animal {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
 }
 
 .fonte {

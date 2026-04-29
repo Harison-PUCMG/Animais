@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Que Animal é Esse? — Atividade com VLibras</title>
+  <title>Que item é esse? — Atividade com VLibras</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="stylesheet" href="style.css" />
 
@@ -28,9 +28,9 @@
 
   <header class="topo">
     <div class="topo-texto">
-      <h1>Que animal é esse?</h1>
+      <h1 id="titulo-atividade">Que animal é esse?</h1>
       <p class="subtitulo">
-        Observe a imagem e digite o nome do animal. O sistema usa
+        Observe a imagem e digite o nome do item. O sistema usa
         <strong>VLibras</strong> para acessibilidade em Libras.
       </p>
     </div>
@@ -40,15 +40,29 @@
     </div>
   </header>
 
+  <nav class="temas" id="seletor-tema" role="tablist" aria-label="Selecione o tema da atividade">
+    <button type="button" class="tema-btn ativo" role="tab" aria-selected="true" data-tema="animais">
+      Animais
+    </button>
+    <button type="button" class="tema-btn" role="tab" aria-selected="false" data-tema="produtos">
+      Produtos do dia a dia
+    </button>
+    <button type="button" class="tema-btn" role="tab" aria-selected="false" data-tema="frutas">
+      Frutas
+    </button>
+  </nav>
+
   <main class="jogo" id="jogo" aria-live="polite">
-    <section class="card" aria-label="Atividade do animal">
+    <section class="card" aria-label="Atividade do item">
       <div class="imagem-wrap">
-        <img id="imagem-animal" alt="Imagem do animal para identificar" src="" />
+        <div class="imagem-palco">
+          <img id="imagem-animal" alt="Imagem do item para identificar" src="" />
+        </div>
         <p class="fonte" id="fonte-imagem"></p>
       </div>
 
       <form id="form-resposta" autocomplete="off">
-        <label for="resposta" class="rotulo">
+        <label for="resposta" class="rotulo" id="rotulo-pergunta">
           Qual é o nome deste animal?
         </label>
         <div class="linha-input">
@@ -83,7 +97,7 @@
           <span class="valor-placar" id="taxa">0%</span>
         </li>
         <li>
-          <span class="rotulo-placar">Animais nesta sessão</span>
+          <span class="rotulo-placar" id="rotulo-itens-sessao">Itens nesta sessão</span>
           <span class="valor-placar" id="animais-sessao">0</span>
         </li>
       </ul>
@@ -118,8 +132,13 @@
   <!-- sql.js (SQLite via WebAssembly) -->
   <script src="https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-wasm.js"></script>
 
-  <!-- Dados dos animais -->
+  <!-- Helpers compartilhados pelos datasets -->
+  <script src="dataset-utils.js"></script>
+
+  <!-- Datasets dos três temas -->
   <script src="animals.js"></script>
+  <script src="products.js"></script>
+  <script src="fruits.js"></script>
 
   <!-- Lógica da atividade -->
   <script src="app.js"></script>
